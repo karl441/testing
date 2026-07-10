@@ -1,0 +1,1100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Quoridor – HTML Version with AI + Powers</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background: #020617;
+    color: #e5e7eb;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 20px;
+  }
+
+  .container {
+    background: #020617;
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 16px 40px rgba(0,0,0,0.6);
+    max-width: 680px;
+    width: 100%;
+  }
+
+  h1 {
+    margin: 0 0 10px;
+    font-size: 1.4rem;
+    text-align: center;
+    color: #fbbf24;
+  }
+
+  .subtitle {
+    text-align: center;
+    font-size: 0.9rem;
+    color: #9ca3af;
+    margin-bottom: 14px;
+  }
+
+  .menu {
+    text-align: center;
+    padding: 16px 8px;
+    border-radius: 12px;
+    border: 1px solid #111827;
+    background: #020617;
+  }
+
+  .menu h2 {
+    margin: 0 0 10px;
+    font-size: 1.1rem;
+  }
+
+  .mode-buttons {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .difficulty-group {
+    margin-top: 12px;
+  }
+
+  .difficulty-label {
+    font-size: 0.85rem;
+    color: #9ca3af;
+    margin-bottom: 4px;
+  }
+
+  .difficulty-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    justify-content: center;
+  }
+
+  button {
+    border-radius: 999px;
+    border: 1px solid #374151;
+    background: #111827;
+    color: #e5e7eb;
+    padding: 6px 12px;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  button:hover {
+    background: #1f2937;
+  }
+  button.active {
+    background: #1d4ed8;
+    border-color: #1d4ed8;
+  }
+  button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .game-wrapper {
+    margin-top: 16px;
+    display: none; /* hidden until mode chosen */
+  }
+
+  .status-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    font-size: 0.9rem;
+  }
+
+  .status-item {
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #020617;
+    border: 1px solid #1f2937;
+  }
+
+  #currentPlayerSpan {
+    font-weight: 600;
+  }
+
+  .controls {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  #board {
+    display: grid;
+    grid-template-columns: repeat(9, 40px);
+    grid-template-rows: repeat(9, 40px);
+    gap: 4px;
+    background: #020617;
+    padding: 6px;
+    border-radius: 10px;
+    border: 1px solid #1f2937;
+  }
+
+  .cell {
+    width: 40px;
+    height: 40px;
+    background: #111827;
+    border-radius: 6px;
+    border: 1px solid #1f2937;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-sizing: border-box;
+  }
+
+  .cell:hover {
+    outline: 2px solid #4b5563;
+    z-index: 1;
+  }
+
+  .pawn {
+    width: 70%;
+    height: 70%;
+    border-radius: 50%;
+  }
+
+  .pawn.player1 {
+    background: #60a5fa;
+    box-shadow: 0 0 10px rgba(96,165,250,0.7);
+  }
+  .pawn.player2 {
+    background: #f97373;
+    box-shadow: 0 0 10px rgba(248,113,113,0.7);
+  }
+
+  /* Horizontal wall visual */
+  .cell.h-wall::after,
+  .cell.h-wall-preview::after {
+    content: "";
+    position: absolute;
+    bottom: -4px;
+    left: 4px;
+    right: 4px;
+    height: 6px;
+    border-radius: 999px;
+    background: #f59e0b;
+    z-index: 2;
+  }
+  .cell.h-wall-preview::after {
+    opacity: 0.3;
+  }
+
+  /* Vertical wall visual – on RIGHT edge */
+  .cell.v-wall::before,
+  .cell.v-wall-preview::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    right: -4px;
+    width: 6px;
+    border-radius: 999px;
+    background: #f59e0b;
+    z-index: 2;
+  }
+  .cell.v-wall-preview::before {
+    opacity: 0.3;
+  }
+
+  .hint {
+    margin-top: 8px;
+    font-size: 0.8rem;
+    color: #9ca3af;
+  }
+
+  .winner {
+    color: #22c55e;
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Quoridor</h1>
+  <div class="subtitle">With AI, jumps, walls & player powers</div>
+
+  <!-- MENU -->
+  <div id="menu" class="menu">
+    <h2>Choose Game Mode</h2>
+    <div class="mode-buttons">
+      <button id="btnPvp">2 Players (Same Device)</button>
+      <div class="difficulty-group">
+        <div class="difficulty-label">Or vs AI – choose difficulty:</div>
+        <div class="difficulty-buttons">
+          <button data-diff="easy" class="btn-ai">AI – Easy</button>
+          <button data-diff="normal" class="btn-ai">AI – Normal</button>
+          <button data-diff="hard" class="btn-ai">AI – Hard</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div class="game-wrapper" id="gameArea">
+    <div class="status-bar">
+      <div class="status-item">
+        Turn: <span id="currentPlayerSpan">Player 1 (Blue)</span>
+      </div>
+      <div class="status-item">
+        Walls P1: <span id="wallsP1">10</span> &nbsp; | &nbsp;
+        Walls P2: <span id="wallsP2">10</span>
+      </div>
+      <div class="status-item">
+        Powers – P1: <span id="p1Dash">1</span>D/<span id="p1Break">1</span>B |
+        P2: <span id="p2Dash">1</span>D/<span id="p2Break">1</span>B
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="modeMove" class="active">Move pawn (M)</button>
+      <button id="modeHWall">Place H wall (H)</button>
+      <button id="modeVWall">Place V wall (V)</button>
+      <button id="powerDashBtn">Use Dash (extra move)</button>
+      <button id="powerBreakBtn">Break Wall</button>
+      <button id="resetBtn">Reset</button>
+      <button id="backToMenuBtn">Back to Menu</button>
+    </div>
+
+    <div id="board"></div>
+
+    <div class="hint" id="hintText">
+      🔹 Move 1 step or jump over the opponent (straight or diagonally, depending on walls).  
+      🔹 H/V modes place walls; after placing any wall, mode goes back to Move.  
+      🔹 Powers: <b>Dash</b> = 2 moves this turn, <b>Break Wall</b> = remove 1 wall. Each power is 1x per player.  
+      🔹 Use keys <b>M</b>, <b>H</b>, <b>V</b> to swap modes quickly.
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const SIZE = 9; // 9x9 board
+
+  const boardEl = document.getElementById('board');
+  const currentPlayerSpan = document.getElementById('currentPlayerSpan');
+  const wallsP1Span = document.getElementById('wallsP1');
+  const wallsP2Span = document.getElementById('wallsP2');
+  const hintText = document.getElementById('hintText');
+
+  const modeMoveBtn = document.getElementById('modeMove');
+  const modeHWallBtn = document.getElementById('modeHWall');
+  const modeVWallBtn = document.getElementById('modeVWall');
+  const powerDashBtn = document.getElementById('powerDashBtn');
+  const powerBreakBtn = document.getElementById('powerBreakBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const backToMenuBtn = document.getElementById('backToMenuBtn');
+
+  const menuEl = document.getElementById('menu');
+  const gameAreaEl = document.getElementById('gameArea');
+  const btnPvp = document.getElementById('btnPvp');
+  const aiButtons = document.querySelectorAll('.btn-ai');
+
+  const p1DashSpan = document.getElementById('p1Dash');
+  const p1BreakSpan = document.getElementById('p1Break');
+  const p2DashSpan = document.getElementById('p2Dash');
+  const p2BreakSpan = document.getElementById('p2Break');
+
+  let cells = [];          // DOM cells [row][col]
+  let pawns;               // {1:{row,col}, 2:{row,col}}
+  let wallsLeft;           // {1:int, 2:int}
+  let currentPlayer;       // 1 or 2
+  let mode;                // 'move', 'hwall', 'vwall'
+  let hWalls;              // [8][8] booleans (anchors)
+  let vWalls;              // [8][8] booleans (anchors)
+  let blocked;             // blocked[r][c] = {up,down,left,right}
+  let gameOver = false;
+
+  let gameMode = 'menu';   // 'menu','pvp','ai'
+  let aiDifficulty = 'easy';
+  const aiPlayer = 2;
+
+  // Powers
+  let dashUses;            // {1:1,2:1}
+  let breakUses;           // {1:1,2:1}
+  let movesRemainingThisTurn; // 1 normally, 2 when Dash used
+  let dashActivePlayer = null;
+  let pendingBreak = false;
+
+  function initBoardDom() {
+    boardEl.innerHTML = '';
+    cells = [];
+    for (let r = 0; r < SIZE; r++) {
+      const rowCells = [];
+      for (let c = 0; c < SIZE; c++) {
+        const cell = document.createElement('div');
+        cell.className = 'cell';
+        cell.dataset.row = r;
+        cell.dataset.col = c;
+        cell.addEventListener('click', onCellClick);
+        cell.addEventListener('mouseenter', onCellEnter);
+        cell.addEventListener('mouseleave', onCellLeave);
+        boardEl.appendChild(cell);
+        rowCells.push(cell);
+      }
+      cells.push(rowCells);
+    }
+  }
+
+  function showMenu() {
+    gameMode = 'menu';
+    menuEl.style.display = 'block';
+    gameAreaEl.style.display = 'none';
+  }
+
+  function startPvp() {
+    gameMode = 'pvp';
+    menuEl.style.display = 'none';
+    gameAreaEl.style.display = 'block';
+    resetGame();
+  }
+
+  function startAi(diff) {
+    gameMode = 'ai';
+    aiDifficulty = diff || 'easy';
+    menuEl.style.display = 'none';
+    gameAreaEl.style.display = 'block';
+    resetGame();
+  }
+
+  function resetGame() {
+    pawns = {
+      1: { row: 0, col: 4 },
+      2: { row: SIZE - 1, col: 4 }
+    };
+
+    // walls: human always 10; AI gets fewer on easier modes
+    let aiWalls = 10;
+    if (gameMode === 'ai') {
+      if (aiDifficulty === 'easy') aiWalls = 4;
+      else if (aiDifficulty === 'normal') aiWalls = 7;
+      else aiWalls = 10;
+    }
+    wallsLeft = { 1: 10, 2: aiWalls };
+
+    // powers
+    dashUses = { 1: 1, 2: 1 };
+    breakUses = { 1: 1, 2: 1 };
+    movesRemainingThisTurn = 1;
+    dashActivePlayer = null;
+    pendingBreak = false;
+
+    currentPlayer = 1;
+    mode = 'move';
+    gameOver = false;
+
+    hWalls = Array.from({ length: SIZE - 1 }, () =>
+      Array(SIZE - 1).fill(false)
+    );
+    vWalls = Array.from({ length: SIZE - 1 }, () =>
+      Array(SIZE - 1).fill(false)
+    );
+    initBlocked();
+    updateBlockedFromWalls();
+
+    updateModeButtons();
+    updateStatus();
+    updatePowersStatus();
+    hintText.textContent =
+      '🔹 Move 1 step, jump straight over the opponent if possible, or diagonally if a wall or border is behind them. Walls cannot fully trap a player. Powers: Dash = 2 moves this turn, Break Wall = remove 1 wall.';
+    render();
+    afterTurn();
+  }
+
+  function initBlocked() {
+    blocked = Array.from({ length: SIZE }, () =>
+      Array.from({ length: SIZE }, () => ({
+        up: false,
+        down: false,
+        left: false,
+        right: false
+      }))
+    );
+  }
+
+  function updateBlockedFromWalls() {
+    initBlocked();
+    for (let r = 0; r < SIZE - 1; r++) {
+      for (let c = 0; c < SIZE - 1; c++) {
+        if (hWalls[r][c]) {
+          blocked[r][c].down = true;
+          blocked[r+1][c].up = true;
+          blocked[r][c+1].down = true;
+          blocked[r+1][c+1].up = true;
+        }
+        if (vWalls[r][c]) {
+          blocked[r][c].right = true;
+          blocked[r][c+1].left = true;
+          blocked[r+1][c].right = true;
+          blocked[r+1][c+1].left = true;
+        }
+      }
+    }
+  }
+
+  function updateStatus() {
+    if (gameOver) return;
+    if (currentPlayer === 1) {
+      currentPlayerSpan.textContent = 'Player 1 (Blue)' + (gameMode === 'ai' ? ' (You)' : '');
+    } else {
+      currentPlayerSpan.textContent = 'Player 2 (Red)' + (gameMode === 'ai' && aiPlayer === 2 ? ' (AI)' : '');
+    }
+    wallsP1Span.textContent = wallsLeft[1];
+    wallsP2Span.textContent = wallsLeft[2];
+    updatePowersStatus();
+  }
+
+  function updatePowersStatus() {
+    p1DashSpan.textContent = dashUses[1];
+    p1BreakSpan.textContent = breakUses[1];
+    p2DashSpan.textContent = dashUses[2];
+    p2BreakSpan.textContent = breakUses[2];
+  }
+
+  function updateModeButtons() {
+    modeMoveBtn.classList.toggle('active', mode === 'move');
+    modeHWallBtn.classList.toggle('active', mode === 'hwall');
+    modeVWallBtn.classList.toggle('active', mode === 'vwall');
+  }
+
+  function clearWallPreview() {
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        cells[r][c].classList.remove('h-wall-preview', 'v-wall-preview');
+      }
+    }
+  }
+
+  function edgeToAnchor(r, c) {
+    let ar = r;
+    let ac = c;
+    if (ar >= SIZE - 1) ar = SIZE - 2;
+    if (ac >= SIZE - 1) ac = SIZE - 2;
+    if (ar < 0 || ac < 0 || ar >= SIZE - 1 || ac >= SIZE - 1) return null;
+    return { r: ar, c: ac };
+  }
+
+  function showWallPreview(type, r, c) {
+    clearWallPreview();
+    const anchor = edgeToAnchor(r, c);
+    if (!anchor) return;
+    const ar = anchor.r;
+    const ac = anchor.c;
+
+    if (type === 'h') {
+      if (hWalls[ar][ac] || vWalls[ar][ac]) return;
+      cells[ar][ac].classList.add('h-wall-preview');
+      if (ac + 1 < SIZE) cells[ar][ac + 1].classList.add('h-wall-preview');
+    } else if (type === 'v') {
+      if (vWalls[ar][ac] || hWalls[ar][ac]) return;
+      cells[ar][ac].classList.add('v-wall-preview');
+      if (ar + 1 < SIZE) cells[ar + 1][ac].classList.add('v-wall-preview');
+    }
+  }
+
+  function onCellEnter(e) {
+    if (gameOver) return;
+    const cell = e.currentTarget;
+    const r = parseInt(cell.dataset.row, 10);
+    const c = parseInt(cell.dataset.col, 10);
+    if (mode === 'hwall') {
+      showWallPreview('h', r, c);
+    } else if (mode === 'vwall') {
+      showWallPreview('v', r, c);
+    } else {
+      clearWallPreview();
+    }
+  }
+
+  function onCellLeave() {
+    // handled by enter + clear
+  }
+
+  function onCellClick(e) {
+    if (gameOver) return;
+    if (gameMode === 'ai' && currentPlayer === aiPlayer) return;
+
+    const cell = e.currentTarget;
+    const r = parseInt(cell.dataset.row, 10);
+    const c = parseInt(cell.dataset.col, 10);
+
+    // If a Break Wall power is pending, handle that first
+    if (pendingBreak) {
+      handleBreakPowerClick(r, c);
+      return;
+    }
+
+    if (mode === 'move') {
+      handleMove(r, c);
+    } else if (mode === 'hwall') {
+      handleWallPlacement('h', r, c);
+    } else if (mode === 'vwall') {
+      handleWallPlacement('v', r, c);
+    }
+  }
+
+  function isBlockedEdge(r, c, nr, nc) {
+    const dr = nr - r;
+    const dc = nc - c;
+    if (Math.abs(dr) + Math.abs(dc) !== 1) return true;
+    if (dr === -1) return blocked[r][c].up;
+    if (dr === 1) return blocked[r][c].down;
+    if (dc === -1) return blocked[r][c].left;
+    if (dc === 1) return blocked[r][c].right;
+    return true;
+  }
+
+  function getLegalMovesForPlayer(player) {
+    const p = pawns[player];
+    const otherPlayer = player === 1 ? 2 : 1;
+    const other = pawns[otherPlayer];
+    const moves = [];
+    const inBoard = (r, c) => r >= 0 && r < SIZE && c >= 0 && c < SIZE;
+
+    const dirs = [
+      { dr: -1, dc: 0 },
+      { dr: 1, dc: 0 },
+      { dr: 0, dc: -1 },
+      { dr: 0, dc: 1 }
+    ];
+
+    for (const { dr, dc } of dirs) {
+      const nr = p.row + dr;
+      const nc = p.col + dc;
+      if (!inBoard(nr, nc)) continue;
+      if (isBlockedEdge(p.row, p.col, nr, nc)) continue;
+
+      if (nr === other.row && nc === other.col) {
+        const br = nr + dr;
+        const bc = nc + dc;
+
+        if (inBoard(br, bc) && !isBlockedEdge(nr, nc, br, bc)) {
+          moves.push({ row: br, col: bc });
+        } else {
+          if (dr !== 0) {
+            for (const side of [-1, 1]) {
+              const drr = nr;
+              const dcc = nc + side;
+              if (!inBoard(drr, dcc)) continue;
+              if (isBlockedEdge(nr, nc, drr, dcc)) continue;
+              moves.push({ row: drr, col: dcc });
+            }
+          } else {
+            for (const side of [-1, 1]) {
+              const drr = nr + side;
+              const dcc = nc;
+              if (!inBoard(drr, dcc)) continue;
+              if (isBlockedEdge(nr, nc, drr, dcc)) continue;
+              moves.push({ row: drr, col: dcc });
+            }
+          }
+        }
+      } else {
+        moves.push({ row: nr, col: nc });
+      }
+    }
+
+    const unique = [];
+    const seen = new Set();
+    for (const m of moves) {
+      const key = m.row + ',' + m.col;
+      if (!seen.has(key)) {
+        seen.add(key);
+        unique.push(m);
+      }
+    }
+    return unique;
+  }
+
+  function handleMove(r, c) {
+    const moves = getLegalMovesForPlayer(currentPlayer);
+    const ok = moves.some(m => m.row === r && m.col === c);
+    if (!ok) return;
+
+    const p = pawns[currentPlayer];
+    p.row = r;
+    p.col = c;
+    render();
+
+    if (currentPlayer === 1 && p.row === SIZE - 1) {
+      announceWinner(1);
+      return;
+    }
+    if (currentPlayer === 2 && p.row === 0) {
+      announceWinner(2);
+      return;
+    }
+
+    // turn / dash logic
+    movesRemainingThisTurn--;
+    if (movesRemainingThisTurn > 0 && dashActivePlayer === currentPlayer) {
+      updateStatus();  // same player's turn continues
+      return;
+    }
+
+    movesRemainingThisTurn = 1;
+    dashActivePlayer = null;
+    switchPlayer();
+    afterTurn();
+  }
+
+  function handleWallPlacement(type, r, c) {
+    clearWallPreview();
+    const anchor = edgeToAnchor(r, c);
+    if (!anchor) {
+      alert('Walls must be placed inside the inner area.');
+      return;
+    }
+    const ar = anchor.r;
+    const ac = anchor.c;
+
+    if (wallsLeft[currentPlayer] <= 0) {
+      alert('No walls left for this player.');
+      return;
+    }
+
+    let success = false;
+    if (type === 'h') success = placeHorizontalWall(ar, ac);
+    else success = placeVerticalWall(ar, ac);
+
+    if (success) {
+      wallsLeft[currentPlayer]--;
+      updateBlockedFromWalls();
+      render();
+      // after placing any wall, always go back to move mode
+      mode = 'move';
+      updateModeButtons();
+
+      movesRemainingThisTurn = 1;
+      dashActivePlayer = null;
+      switchPlayer();
+      afterTurn();
+    }
+  }
+
+  function placeHorizontalWall(r, c) {
+    if (hWalls[r][c]) {
+      alert('There is already a horizontal wall here.');
+      return false;
+    }
+    if (vWalls[r][c]) {
+      alert('Walls cannot cross each other.');
+      return false;
+    }
+
+    hWalls[r][c] = true;
+    updateBlockedFromWalls();
+
+    const ok = playerHasPath(1) && playerHasPath(2);
+
+    if (!ok) {
+      hWalls[r][c] = false;
+      updateBlockedFromWalls();
+      alert('That wall would block all possible paths for a player.');
+      return false;
+    }
+    return true;
+  }
+
+  function placeVerticalWall(r, c) {
+    if (vWalls[r][c]) {
+      alert('There is already a vertical wall here.');
+      return false;
+    }
+    if (hWalls[r][c]) {
+      alert('Walls cannot cross each other.');
+      return false;
+    }
+
+    vWalls[r][c] = true;
+    updateBlockedFromWalls();
+
+    const ok = playerHasPath(1) && playerHasPath(2);
+
+    if (!ok) {
+      vWalls[r][c] = false;
+      updateBlockedFromWalls();
+      alert('That wall would block all possible paths for a player.');
+      return false;
+    }
+    return true;
+  }
+
+  function playerHasPath(player) {
+    const start = pawns[player];
+    const targetRow = player === 1 ? SIZE - 1 : 0;
+    return shortestPathLength(start.row, start.col, targetRow) < Infinity;
+  }
+
+  function shortestPathLength(startRow, startCol, targetRow) {
+    const visited = Array.from({ length: SIZE }, () =>
+      Array(SIZE).fill(false)
+    );
+    const dist = Array.from({ length: SIZE }, () =>
+      Array(SIZE).fill(Infinity)
+    );
+    const queue = [];
+
+    visited[startRow][startCol] = true;
+    dist[startRow][startCol] = 0;
+    queue.push({ row: startRow, col: startCol });
+
+    const dirs = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1]
+    ];
+
+    while (queue.length > 0) {
+      const { row, col } = queue.shift();
+      const d = dist[row][col];
+
+      if (row === targetRow) return d;
+
+      for (const [dr, dc] of dirs) {
+        const nr = row + dr;
+        const nc = col + dc;
+        if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) continue;
+        if (visited[nr][nc]) continue;
+        if (isBlockedEdge(row, col, nr, nc)) continue;
+
+        visited[nr][nc] = true;
+        dist[nr][nc] = d + 1;
+        queue.push({ row: nr, col: nc });
+      }
+    }
+
+    return Infinity;
+  }
+
+  function switchPlayer() {
+    currentPlayer = currentPlayer === 1 ? 2 : 1;
+    movesRemainingThisTurn = 1;
+    dashActivePlayer = null;
+    pendingBreak = false;
+    updateStatus();
+  }
+
+  function announceWinner(player) {
+    gameOver = true;
+    currentPlayerSpan.innerHTML =
+      `<span class="winner">Player ${player} wins!</span>`;
+    hintText.textContent = 'Game over. Press Reset to play again, or Back to Menu to change mode.';
+  }
+
+  function render() {
+    clearWallPreview();
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        const cell = cells[r][c];
+        cell.innerHTML = '';
+        cell.classList.remove('h-wall', 'v-wall', 'h-wall-preview', 'v-wall-preview');
+      }
+    }
+
+    const p1 = pawns[1];
+    const p2 = pawns[2];
+
+    const pawn1El = document.createElement('div');
+    pawn1El.className = 'pawn player1';
+    cells[p1.row][p1.col].appendChild(pawn1El);
+
+    const pawn2El = document.createElement('div');
+    pawn2El.className = 'pawn player2';
+    cells[p2.row][p2.col].appendChild(pawn2El);
+
+    for (let r = 0; r < SIZE - 1; r++) {
+      for (let c = 0; c < SIZE - 1; c++) {
+        if (hWalls[r][c]) {
+          cells[r][c].classList.add('h-wall');
+          if (c + 1 < SIZE) cells[r][c + 1].classList.add('h-wall');
+        }
+      }
+    }
+
+    for (let r = 0; r < SIZE - 1; r++) {
+      for (let c = 0; c < SIZE - 1; c++) {
+        if (vWalls[r][c]) {
+          cells[r][c].classList.add('v-wall');
+          if (r + 1 < SIZE) cells[r + 1][c].classList.add('v-wall');
+        }
+      }
+    }
+  }
+
+  // ---- Powers ----
+  function handleBreakPowerClick(r, c) {
+    if (breakUses[currentPlayer] <= 0) {
+      pendingBreak = false;
+      hintText.textContent = 'No Break Wall power left for this player.';
+      return;
+    }
+
+    let removed = false;
+
+    // Look for a horizontal or vertical wall that covers this cell
+    for (let ar = 0; ar < SIZE - 1 && !removed; ar++) {
+      for (let ac = 0; ac < SIZE - 1 && !removed; ac++) {
+        if (hWalls[ar][ac] && ((ar === r && ac === c) || (ar === r && ac + 1 === c))) {
+          hWalls[ar][ac] = false;
+          removed = true;
+        }
+        if (!removed && vWalls[ar][ac] && ((ar === r && ac === c) || (ar + 1 === r && ac === c))) {
+          vWalls[ar][ac] = false;
+          removed = true;
+        }
+      }
+    }
+
+    pendingBreak = false;
+
+    if (!removed) {
+      hintText.textContent = 'No wall here to break. Click directly on a wall segment.';
+      return;
+    }
+
+    breakUses[currentPlayer]--;
+    updateBlockedFromWalls();
+    render();
+    updatePowersStatus();
+    hintText.textContent = 'Wall removed using Break Wall power. Turn ends.';
+    movesRemainingThisTurn = 1;
+    dashActivePlayer = null;
+    switchPlayer();
+    afterTurn();
+  }
+
+  // ---- AI ----
+  function afterTurn() {
+    if (gameOver) return;
+    if (gameMode === 'ai' && currentPlayer === aiPlayer) {
+      setTimeout(aiTurn, 250);
+    }
+  }
+
+  function getLegalPawnMoves(player) {
+    return getLegalMovesForPlayer(player);
+  }
+
+  function aiTurn() {
+    if (gameOver) return;
+    if (currentPlayer !== aiPlayer) return;
+
+    const aiPos = pawns[aiPlayer];
+    const humanPos = pawns[1];
+    const aiBaseDist = shortestPathLength(aiPos.row, aiPos.col, 0);
+    const humanBaseDist = shortestPathLength(humanPos.row, humanPos.col, SIZE - 1);
+
+    let chosenWall = null;
+    const aiWalls = wallsLeft[aiPlayer];
+
+    // ----- Consider using a wall -----
+    if (aiWalls > 0) {
+      let bestScore = -Infinity;
+
+      for (let r = 0; r < SIZE - 1; r++) {
+        for (let c = 0; c < SIZE - 1; c++) {
+          for (const orient of ['h', 'v']) {
+            if (orient === 'h') {
+              if (hWalls[r][c] || vWalls[r][c]) continue;
+              hWalls[r][c] = true;
+            } else {
+              if (vWalls[r][c] || hWalls[r][c]) continue;
+              vWalls[r][c] = true;
+            }
+
+            updateBlockedFromWalls();
+            const newAiDist = shortestPathLength(aiPos.row, aiPos.col, 0);
+            const newHumanDist = shortestPathLength(humanPos.row, humanPos.col, SIZE - 1);
+
+            if (orient === 'h') hWalls[r][c] = false;
+            else vWalls[r][c] = false;
+            updateBlockedFromWalls();
+
+            if (newAiDist === Infinity || newHumanDist === Infinity) continue;
+
+            const score = (newHumanDist - humanBaseDist) - (newAiDist - aiBaseDist);
+            if (score > bestScore) {
+              bestScore = score;
+              chosenWall = { orient, r, c, score };
+            }
+          }
+        }
+      }
+
+      if (chosenWall && chosenWall.score > 0) {
+        let useProb = 1.0;
+        if (aiDifficulty === 'easy') useProb = 0.4;
+        else if (aiDifficulty === 'normal') useProb = 0.7;
+        else useProb = 1.0;
+
+        if (humanBaseDist <= aiBaseDist) useProb += 0.1;
+        if (useProb > 1) useProb = 1;
+
+        if (Math.random() < useProb) {
+          const { orient, r, c } = chosenWall;
+          if (aiPlaceWall(orient, r, c)) return;
+        }
+      }
+    }
+
+    // ----- Otherwise: move pawn -----
+    const moves = getLegalPawnMoves(aiPlayer);
+    if (moves.length === 0) {
+      switchPlayer();
+      return;
+    }
+
+    let choice;
+    if (aiDifficulty === 'easy') {
+      choice = moves[Math.floor(Math.random() * moves.length)];
+    } else {
+      let bestDist = Infinity;
+      let bestMoves = [];
+      for (const m of moves) {
+        const d = shortestPathLength(m.row, m.col, 0);
+        if (d < bestDist) {
+          bestDist = d;
+          bestMoves = [m];
+        } else if (d === bestDist) {
+          bestMoves.push(m);
+        }
+      }
+      choice = bestMoves[Math.floor(Math.random() * bestMoves.length)];
+    }
+
+    const p = pawns[aiPlayer];
+    p.row = choice.row;
+    p.col = choice.col;
+    render();
+
+    if (p.row === 0) {
+      announceWinner(aiPlayer);
+      return;
+    }
+
+    movesRemainingThisTurn = 1;
+    dashActivePlayer = null;
+    switchPlayer();
+  }
+
+  function aiPlaceWall(type, r, c) {
+    if (wallsLeft[aiPlayer] <= 0) return false;
+
+    let success = false;
+    if (type === 'h') success = placeHorizontalWall(r, c);
+    else success = placeVerticalWall(r, c);
+
+    if (success) {
+      wallsLeft[aiPlayer]--;
+      updateBlockedFromWalls();
+      render();
+      mode = 'move';
+      updateModeButtons();
+      movesRemainingThisTurn = 1;
+      dashActivePlayer = null;
+      switchPlayer();
+    }
+    return success;
+  }
+
+  // --- Mode buttons & powers & keyboard ---
+  modeMoveBtn.addEventListener('click', () => {
+    mode = 'move';
+    updateModeButtons();
+    clearWallPreview();
+  });
+  modeHWallBtn.addEventListener('click', () => {
+    mode = 'hwall';
+    updateModeButtons();
+  });
+  modeVWallBtn.addEventListener('click', () => {
+    mode = 'vwall';
+    updateModeButtons();
+  });
+
+  powerDashBtn.addEventListener('click', () => {
+    if (gameOver) return;
+    if (gameMode === 'ai' && currentPlayer === aiPlayer) return;
+    if (dashUses[currentPlayer] <= 0) {
+      alert('No Dash power left for this player.');
+      return;
+    }
+    if (movesRemainingThisTurn !== 1) {
+      alert('Dash can only be activated at the start of your turn.');
+      return;
+    }
+    dashUses[currentPlayer]--;
+    movesRemainingThisTurn = 2;
+    dashActivePlayer = currentPlayer;
+    updatePowersStatus();
+    hintText.textContent = 'Dash active: you can move twice this turn.';
+  });
+
+  powerBreakBtn.addEventListener('click', () => {
+    if (gameOver) return;
+    if (gameMode === 'ai' && currentPlayer === aiPlayer) return;
+    if (breakUses[currentPlayer] <= 0) {
+      alert('No Break Wall power left for this player.');
+      return;
+    }
+    pendingBreak = true;
+    hintText.textContent = 'Break Wall: click on a wall segment to remove it.';
+  });
+
+  resetBtn.addEventListener('click', () => {
+    resetGame();
+  });
+  backToMenuBtn.addEventListener('click', () => {
+    showMenu();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (gameAreaEl.style.display !== 'block') return;
+    if (gameOver) return;
+
+    const key = e.key.toLowerCase();
+    if (key === 'm') {
+      mode = 'move';
+      updateModeButtons();
+      clearWallPreview();
+    } else if (key === 'h') {
+      mode = 'hwall';
+      updateModeButtons();
+    } else if (key === 'v') {
+      mode = 'vwall';
+      updateModeButtons();
+    }
+  });
+
+  btnPvp.addEventListener('click', () => {
+    startPvp();
+  });
+
+  aiButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const diff = btn.getAttribute('data-diff');
+      startAi(diff);
+    });
+  });
+
+  // --- Start ---
+  initBoardDom();
+  showMenu();
+})();
+</script>
+</body>
+</html>
